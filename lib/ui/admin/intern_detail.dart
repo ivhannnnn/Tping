@@ -50,18 +50,7 @@ class InternDetailScreen extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        CircleAvatar(
-                          radius: 28,
-                          backgroundColor: TK.navy,
-                          child: Text(
-                            intern.initials,
-                            style: const TextStyle(
-                              color: TK.cream,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
+                        TkAvatar(user: intern, radius: 28),
                         const SizedBox(width: 14),
                         Expanded(
                           child: Column(

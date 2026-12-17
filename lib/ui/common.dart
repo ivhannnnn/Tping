@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,17 +23,7 @@ class UserHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      CircleAvatar(
-        radius: 22,
-        backgroundColor: me.isAdmin ? const Color(0xFF1E3A8A) : TK.navy,
-        child: Text(
-          me.initials,
-          style: TextStyle(
-            color: me.isAdmin ? const Color(0xFFBFDBFE) : TK.cream,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
+      TkAvatar(user: me, radius: 22),
       const SizedBox(width: 12),
       Expanded(
         child: Column(
@@ -220,13 +213,97 @@ class HoursBar extends StatelessWidget {
 }
 
 /// Profile tab for both roles.
-class ProfileTab extends StatelessWidget {
+class ProfileTab extends StatefulWidget {
   final AppUser me;
   final Program? program;
   const ProfileTab({super.key, required this.me, required this.program});
 
   @override
+  State<ProfileTab> createState() => _ProfileTabState();
+}
+
+class _ProfileTabState extends State<ProfileTab> {
+  bool _saving = false;
+
+  Future<void> _pick(ImageSource source) async {
+    try {
+      // Shrunk on the phone before upload, so it stays small and free.
+      final file = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 400,
+        maxHeight: 400,
+        imageQuality: 75,
+        preferredCameraDevice: CameraDevice.front,
+      );
+      if (file == null) return;
+      setState(() => _saving = true);
+      await Repo.instance.setPhoto(widget.me.uid, await file.readAsBytes());
+      if (mounted) toast(context, 'Profile photo updated');
+    } catch (e) {
+      if (mounted) {
+        toast(context, e is AppError ? e.message : 'Could not use that photo.');
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _remove() async {
+    setState(() => _saving = true);
+    try {
+      await Repo.instance.setPhoto(widget.me.uid, null);
+      if (mounted) toast(context, 'Profile photo removed');
+    } catch (e) {
+      if (mounted) toast(context, 'Could not remove the photo.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  void _openMenu() => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.photo_camera_outlined),
+            title: const Text('Take a photo'),
+            onTap: () {
+              Navigator.pop(ctx);
+              _pick(ImageSource.camera);
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.photo_library_outlined),
+            title: const Text('Choose from gallery'),
+            onTap: () {
+              Navigator.pop(ctx);
+              _pick(ImageSource.gallery);
+            },
+          ),
+          if (widget.me.photo != null)
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: TK.errInk),
+              title: const Text(
+                'Remove photo',
+                style: TextStyle(color: TK.errInk),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                _remove();
+              },
+            ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ),
+  );
+
+  @override
   Widget build(BuildContext context) {
+    final me = widget.me;
     Widget row(String k, String v) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -245,17 +322,81 @@ class ProfileTab extends StatelessWidget {
         ],
       ),
     );
-    final p = program;
+    final p = widget.program;
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
       children: [
         TkCard(
           child: Column(
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Semantics(
+                    button: true,
+                    label: 'Change profile photo',
+                    child: GestureDetector(
+                      onTap: _saving ? null : _openMenu,
+                      child: TkAvatar(user: me, radius: 56),
+                    ),
+                  ),
+                  Positioned(
+                    right: -4,
+                    bottom: -4,
+                    child: Material(
+                      color: TK.navy,
+                      shape: const CircleBorder(
+                        side: BorderSide(color: Colors.white, width: 3),
+                      ),
+                      child: IconButton(
+                        tooltip: 'Change profile photo',
+                        onPressed: _saving ? null : _openMenu,
+                        icon: _saving
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: TK.cream,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.photo_camera,
+                                size: 20,
+                                color: TK.cream,
+                              ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                me.name,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: TK.serif,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                me.photo == null
+                    ? 'Tap the camera to add a photo'
+                    : 'Tap the camera to change your photo',
+                style: const TextStyle(fontSize: 13, color: TK.muted),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        TkCard(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const TkTitle('Profile'),
+              const TkTitle('Details'),
               const SizedBox(height: 8),
-              row('Name', me.name),
               row('Email', me.email),
               row('Role', me.isAdmin ? 'Admin' : 'Intern'),
               if (me.isAdmin) ...[
@@ -282,6 +423,46 @@ class ProfileTab extends StatelessWidget {
           child: const Text('Log out'),
         ),
       ],
+    );
+  }
+}
+
+/// A user's round picture: their photo, or their initials on navy.
+class TkAvatar extends StatelessWidget {
+  final AppUser user;
+  final double radius;
+  const TkAvatar({super.key, required this.user, this.radius = 20});
+
+  // Decoded photos, so lists and the clock tick don't decode them again.
+  static final Map<String, MemoryImage> _cache = {};
+
+  static MemoryImage? _image(AppUser u) {
+    final b64 = u.photo;
+    if (b64 == null || b64.isEmpty) return null;
+    final key = '${u.uid}:${b64.length}:${b64.hashCode}';
+    return _cache.putIfAbsent(key, () {
+      _cache.removeWhere((k, _) => k.startsWith('${u.uid}:'));
+      return MemoryImage(base64Decode(b64));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final img = _image(user);
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: user.isAdmin ? const Color(0xFF1E3A8A) : TK.navy,
+      foregroundImage: img,
+      child: img == null
+          ? Text(
+              user.initials,
+              style: TextStyle(
+                color: user.isAdmin ? const Color(0xFFBFDBFE) : TK.cream,
+                fontWeight: FontWeight.w600,
+                fontSize: radius * 0.7,
+              ),
+            )
+          : null,
     );
   }
 }

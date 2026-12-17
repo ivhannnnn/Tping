@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -235,6 +237,27 @@ class Repo {
               ..sort((a, b) => a.name.compareTo(b.name)),
       );
 
+  /// Largest photo we store (base64 characters). The picker shrinks photos
+  /// to about 400 × 400, which is usually 20–60 KB.
+  static const maxPhotoChars = 200000;
+
+  /// Saves (or with null, removes) the user's profile photo.
+  Future<void> setPhoto(String uid, Uint8List? jpeg) async {
+    if (jpeg == null) {
+      await _users.doc(uid).update({'photo': FieldValue.delete()});
+      return;
+    }
+    final b64 = base64Encode(jpeg);
+    if (b64.length > maxPhotoChars) {
+      throw const AppError('That photo is too large. Try another one.');
+    }
+    try {
+      await _users.doc(uid).update({'photo': b64});
+    } on FirebaseException catch (e) {
+      throw AppError('Could not save your photo. [${e.code}]');
+    }
+  }
+
   Future<void> setInternStatus(String uid, bool approve) =>
       _users.doc(uid).update({'status': approve ? 'approved' : 'declined'});
 
@@ -269,6 +292,9 @@ class Repo {
     required bool timeIn,
     required PunchMark mark,
   }) async {
+    if (!mark.ok) {
+      throw const AppError('Turn on location to Time In or Time Out.');
+    }
     final ref = _punches.doc('${me.uid}_${todayKey()}');
     try {
       await _db.runTransaction((tx) async {
@@ -295,7 +321,7 @@ class Repo {
     } on FirebaseException catch (e) {
       throw AppError(
         e.code == 'permission-denied'
-            ? 'That punch is not allowed (approved interns only, 2 punches per day).'
+            ? 'That punch is not allowed (approved interns only, location on, 2 punches per day).'
             : 'Could not save your punch. Check your connection.',
       );
     }

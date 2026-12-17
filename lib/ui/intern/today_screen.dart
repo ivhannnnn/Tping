@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -55,15 +56,101 @@ class _TodayScreenState extends State<TodayScreen> {
 
   Future<void> _punch(bool timeIn) async {
     setState(() => _busy = timeIn ? 'in' : 'out');
+    var retry = false;
     try {
       final mark = await LocationService.currentMark();
+      if (!mark.ok) {
+        // No location, no punch: nothing is saved until location works.
+        if (mounted) {
+          retry = await _locationRequired(
+            timeIn,
+            mark.problem ?? LocationProblem.notFound,
+          );
+        }
+        return;
+      }
       await Repo.instance.punch(widget.me, timeIn: timeIn, mark: mark);
       if (mounted) await _confirm(timeIn, mark);
     } catch (e) {
       if (mounted) toast(context, e.toString());
     } finally {
       if (mounted) setState(() => _busy = null);
+      if (retry && mounted) {
+        _punch(timeIn); // "Try again" asks for location again
+      }
     }
+  }
+
+  /// Explains that the punch was not saved and how to turn location on.
+  /// Returns true when the user taps "Try again".
+  Future<bool> _locationRequired(bool timeIn, LocationProblem problem) async {
+    final canOpenSettings = !kIsWeb && problem != LocationProblem.denied;
+    final again = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        icon: const CircleAvatar(
+          radius: 32,
+          backgroundColor: TK.errBg,
+          child: Icon(Icons.location_off_rounded, size: 32, color: TK.errInk),
+        ),
+        title: const Text('Turn on location'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Your ${timeIn ? 'Time In' : 'Time Out'} was not recorded. '
+              'Tkeeping needs your location for every punch.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 15, height: 1.5, color: TK.ink2),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: TK.bg,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                '${LocationService.message(problem)}\n${LocationService.howToFix(problem)}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13,
+                  height: 1.45,
+                  color: TK.muted,
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Not now'),
+          ),
+          if (canOpenSettings)
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+              onPressed: () {
+                Navigator.pop(ctx);
+                LocationService.openSettingsFor(problem);
+              },
+              child: Text(
+                problem == LocationProblem.blocked
+                    ? 'Open app settings'
+                    : 'Turn on location',
+              ),
+            )
+          else
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Try again'),
+            ),
+        ],
+      ),
+    );
+    return again ?? false;
   }
 
   Future<void> _confirm(bool timeIn, PunchMark mark) {
@@ -136,7 +223,7 @@ class _TodayScreenState extends State<TodayScreen> {
           status = 'Not clocked in';
           pillBg = TK.amberSoft;
           pillFg = TK.amberInk;
-          hint = 'Tap Time In to start your day. Time Out unlocks after.';
+          hint = 'Tap Time In to start your day. Location must be on.';
         } else if (tout == null) {
           status = 'On the clock · ${fmtDuration(_now.difference(tin.at!))}';
           pillBg = TK.tealSoft;
