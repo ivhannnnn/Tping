@@ -1,6 +1,6 @@
 # Tkeeping (OJT)
 
-Daily time record (DTR) app for an OJT program. Two kinds of users:
+Daily time records (DTR) app for an OJT program. Two kinds of users:
 
 - **Admin** (OJT supervisor): creates the program and gets an invite code,
   approves interns, sees today's attendance (present, on the clock, late,
