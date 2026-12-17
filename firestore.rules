@@ -15,10 +15,12 @@ service cloud.firestore {
     function changedOnly(keys) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
     }
-    // A punch: server-clock time, plus either a GPS fix or a reason it failed.
+    // A punch: server-clock time and a real GPS position. Location is
+    // required: a punch without coordinates is refused.
     function validMark(m) {
-      return m.at == request.time && m.ok is bool
-        && (m.ok == false || (m.lat is number && m.lng is number));
+      return m.at == request.time && m.ok == true
+        && m.lat is number && m.lng is number
+        && m.lat >= -90 && m.lat <= 90 && m.lng >= -180 && m.lng <= 180;
     }
 
     // ---------------------------------------------------------- users/{uid}
@@ -42,9 +44,13 @@ service cloud.firestore {
       );
 
       allow update: if signedIn() && (
-        // Your own profile: never your role, status or program.
+        // Your own profile: never your role, status or program. A profile
+        // photo is a small base64 JPEG (at most 200,000 characters).
         (uid == me() && !request.resource.data.diff(resource.data).affectedKeys()
-            .hasAny(['role', 'status', 'programId', 'requiredHours']))
+            .hasAny(['role', 'status', 'programId', 'requiredHours'])
+          && (!('photo' in request.resource.data)
+              || (request.resource.data.photo is string
+                  && request.resource.data.photo.size() <= 200000)))
         ||
         // Your program's admin approves or declines an intern.
         (resource.data.role == 'intern' && isAdminOf(resource.data.programId)

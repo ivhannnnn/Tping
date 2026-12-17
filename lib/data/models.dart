@@ -22,6 +22,8 @@ class AppUser {
   final String company;
   final String position;
   final DateTime? createdAt;
+  final String?
+  photo; // small JPEG, base64 (kept in Firestore to stay on the free plan)
 
   const AppUser({
     required this.uid,
@@ -36,6 +38,7 @@ class AppUser {
     this.company = '',
     this.position = '',
     this.createdAt,
+    this.photo,
   });
 
   factory AppUser.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -61,6 +64,7 @@ class AppUser {
       company: (d['company'] ?? '') as String,
       position: (d['position'] ?? '') as String,
       createdAt: (d['createdAt'] as Timestamp?)?.toDate(),
+      photo: d['photo'] as String?,
     );
   }
 
@@ -164,6 +168,14 @@ class Program {
   }
 }
 
+/// Why a location could not be read.
+enum LocationProblem {
+  servicesOff, // phone's Location switch is off
+  denied, // user tapped "Don't allow" (can be asked again)
+  blocked, // denied permanently; only Settings can change it
+  notFound, // allowed, but no GPS fix in time
+}
+
 /// One punch (Time In or Time Out): when, and where if GPS worked.
 class PunchMark {
   final DateTime? at; // set by the server clock
@@ -172,6 +184,7 @@ class PunchMark {
   final double? lng;
   final int? acc;
   final String? msg;
+  final LocationProblem? problem; // why there is no position (not stored)
 
   const PunchMark({
     this.at,
@@ -180,6 +193,7 @@ class PunchMark {
     this.lng,
     this.acc,
     this.msg,
+    this.problem,
   });
 
   factory PunchMark.fromMap(Map<String, dynamic> m) => PunchMark(
@@ -195,11 +209,10 @@ class PunchMark {
   /// Map for writing; `at` is always the server's time, never the phone's.
   Map<String, dynamic> toWriteMap() => {
     'at': FieldValue.serverTimestamp(),
-    'ok': ok,
-    if (ok) 'lat': lat,
-    if (ok) 'lng': lng,
-    if (ok) 'acc': acc,
-    if (!ok) 'msg': msg ?? 'Location unavailable',
+    'ok': true, // punches are only saved with a position
+    'lat': lat,
+    'lng': lng,
+    'acc': acc,
   };
 
   String get where => ok

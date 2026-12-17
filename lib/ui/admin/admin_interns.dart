@@ -186,17 +186,7 @@ class _AdminInternsScreenState extends State<AdminInternsScreen> {
                     children: [
                       Row(
                         children: [
-                          CircleAvatar(
-                            radius: 20,
-                            backgroundColor: TK.line,
-                            child: Text(
-                              u.initials,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                color: TK.ink,
-                              ),
-                            ),
-                          ),
+                          TkAvatar(user: u, radius: 20),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(

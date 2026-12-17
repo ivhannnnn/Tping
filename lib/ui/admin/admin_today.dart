@@ -335,18 +335,7 @@ class _InternTodayRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            CircleAvatar(
-              radius: 19,
-              backgroundColor: TK.line,
-              child: Text(
-                u.initials,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: TK.ink,
-                ),
-              ),
-            ),
+            TkAvatar(user: u, radius: 19),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
