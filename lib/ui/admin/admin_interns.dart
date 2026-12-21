@@ -7,7 +7,9 @@ import '../../data/models.dart';
 import '../../data/repo.dart';
 import '../common.dart';
 import '../theme.dart';
+import 'import_dtr.dart';
 import 'intern_detail.dart';
+import 'print_dtr.dart';
 
 /// Admin's Interns tab: approvals, invite code, office and shift settings,
 /// and every intern's hours.
@@ -375,6 +377,46 @@ class _AdminInternsScreenState extends State<AdminInternsScreen> {
                     style: const TextStyle(fontSize: 12, color: TK.muted),
                   ),
                 ],
+              ),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(46),
+                ),
+                onPressed: approved.isEmpty
+                    ? null
+                    : () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => PrintDtrScreen(
+                            program: p,
+                            interns: approved,
+                            all: widget.all,
+                          ),
+                        ),
+                      ),
+                icon: const Icon(Icons.print_outlined),
+                label: const Text('Print logbook / all DTRs'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(46),
+                ),
+                onPressed: approved.isEmpty
+                    ? null
+                    : () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ImportDtrScreen(
+                            program: p,
+                            interns: approved,
+                            all: widget.all,
+                          ),
+                        ),
+                      ),
+                icon: const Icon(Icons.upload_file_outlined),
+                label: const Text('Import old DTR (Excel / CSV)'),
               ),
               const SizedBox(height: 6),
               if (approved.isEmpty)

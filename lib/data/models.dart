@@ -229,6 +229,7 @@ class DayRecord {
   final String date; // yyyy-MM-dd
   final PunchMark? timeIn;
   final PunchMark? timeOut;
+  final bool imported; // added by the admin from an old DTR file
 
   const DayRecord({
     required this.id,
@@ -238,6 +239,7 @@ class DayRecord {
     required this.date,
     required this.timeIn,
     required this.timeOut,
+    this.imported = false,
   });
 
   factory DayRecord.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -254,6 +256,7 @@ class DayRecord {
       timeOut: d['timeOut'] is Map
           ? PunchMark.fromMap(Map<String, dynamic>.from(d['timeOut']))
           : null,
+      imported: d['imported'] == true,
     );
   }
 
