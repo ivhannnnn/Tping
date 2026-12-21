@@ -46,7 +46,7 @@ flutter build web --release && firebase deploy --only hosting
 | Collection | Document | Holds |
 |---|---|---|
 | `users` | `{uid}` | role (admin / intern), status (pending / approved / declined), name, email, programId; intern: school, course, requiredHours; admin: company, position |
-| `programs` | `{id}` | company name, admin, invite code, shift start/end, lunch minutes, office location + radius |
+| `programs` | `{id}` | company name, admin, invite code, shift start/end, `countLunch`, office location + radius |
 | `inviteCodes` | `{TK-1234}` | programId |
 | `punches` | `{uid}_{yyyy-MM-dd}` | timeIn / timeOut: server time + lat, lng, accuracy |
 
@@ -71,8 +71,9 @@ toward rendered hours, and can't be timed out by the intern; only the
 program's admin can import or replace (enforced in `firestore.rules`).
 
 Rules the app applies when showing records: a Time In after the shift start
-is **Late**; hours rendered subtract the lunch break on days of 5 hours or
-more; absences are weekdays with no Time In since the intern registered; a
+is **Late**; hours rendered leave out the time between 12:00 and 1:00 PM
+(lunch), unless the admin turns on **Count lunch (12:00–1:00 PM)** on the
+Interns screen (stored as `countLunch` on the program); absences are weekdays with no Time In since the intern registered; a
 punch within the office radius shows as **At office**.
 
 ## Code map

@@ -89,6 +89,40 @@ void main() {
     expect(program.placeLabel(far), '1.2 km from office');
   });
 
+  test('lunch 12-1 is left out unless the admin counts it', () {
+    // 10:30 AM to 12:30 PM: only the 30 minutes after noon are lunch.
+    final morning = day(
+      '2026-12-17',
+      DateTime(2026, 12, 17, 10, 30),
+      DateTime(2026, 12, 17, 12, 30),
+    );
+    expect(program.rendered(morning), const Duration(hours: 1, minutes: 30));
+    // 1 PM to 6 PM: no lunch inside, all 5 hours count.
+    final pm = day(
+      '2026-12-17',
+      DateTime(2026, 12, 17, 13),
+      DateTime(2026, 12, 17, 18),
+    );
+    expect(program.rendered(pm), const Duration(hours: 5));
+    const counting = Program(
+      id: 'p',
+      name: 'Office',
+      adminUid: 'a',
+      code: 'TK-1234',
+      startMinutes: 8 * 60,
+      endMinutes: 17 * 60,
+      lunchMinutes: 60,
+      countLunch: true,
+    );
+    final full = day(
+      '2026-12-16',
+      DateTime(2026, 12, 16, 8),
+      DateTime(2026, 12, 16, 17),
+    );
+    expect(program.rendered(full), const Duration(hours: 8));
+    expect(counting.rendered(full), const Duration(hours: 9));
+  });
+
   test('DTR summary counts present, late, absent and hours', () {
     final recs = [
       day(

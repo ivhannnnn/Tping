@@ -361,6 +361,29 @@ class _AdminInternsScreenState extends State<AdminInternsScreen> {
                   ),
                 ),
               ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                secondary: const Icon(
+                  Icons.lunch_dining_outlined,
+                  color: TK.teal,
+                ),
+                title: const Text(
+                  'Count lunch (12:00–1:00 PM)',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  p.countLunch ? 'The lunch hour counts toward OJT hours.' : 'Time between 12:00 and 1:00 PM is left out of OJT hours.',
+                ),
+                value: p.countLunch,
+                onChanged: _working
+                    ? null
+                    : (v) => _run(
+                        () => Repo.instance.setCountLunch(p, v),
+                        v
+                            ? 'Lunch hour now counted'
+                            : 'Lunch hour now left out',
+                      ),
+              ),
             ],
           ),
         ),

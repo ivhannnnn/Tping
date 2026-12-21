@@ -90,6 +90,10 @@ class Program {
   final double? officeLng;
   final int officeRadius; // metres
 
+  /// Whether the 12:00–1:00 PM lunch hour counts toward OJT hours. When
+  /// false (the default), the part of a day inside 12:00–1:00 PM is left out.
+  final bool countLunch;
+
   const Program({
     required this.id,
     required this.name,
@@ -101,6 +105,7 @@ class Program {
     this.officeLat,
     this.officeLng,
     this.officeRadius = 150,
+    this.countLunch = false,
   });
 
   factory Program.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -119,6 +124,7 @@ class Program {
       officeLat: (office?['lat'] as num?)?.toDouble(),
       officeLng: (office?['lng'] as num?)?.toDouble(),
       officeRadius: (office?['radius'] as num?)?.toInt() ?? 150,
+      countLunch: d['countLunch'] == true,
     );
   }
 
@@ -145,17 +151,24 @@ class Program {
         : '${d.round()} m from office';
   }
 
-  /// Hours rendered for a day: time between punches minus lunch, when the
-  /// day is long enough to include lunch (5 hours or more).
+  /// Hours rendered for a day: time between punches, minus the part that
+  /// falls inside the 12:00–1:00 PM lunch hour unless the admin counts lunch.
   Duration rendered(DayRecord r) {
     final w = r.span;
-    if (w == null) return Duration.zero;
-    final lunch = w.inMinutes >= 300
-        ? Duration(minutes: lunchMinutes)
-        : Duration.zero;
-    final v = w - lunch;
-    return v.isNegative ? Duration.zero : v;
+    if (w == null || w.isNegative) return Duration.zero;
+    if (countLunch) return w;
+    final a = r.timeIn!.at!, b = r.timeOut!.at!;
+    final ls = DateTime(a.year, a.month, a.day, 12);
+    final le = ls.add(const Duration(hours: 1));
+    final from = a.isAfter(ls) ? a : ls, to = b.isBefore(le) ? b : le;
+    final lunch = to.isAfter(from) ? to.difference(from) : Duration.zero;
+    return w - lunch;
   }
+
+  /// One line explaining how lunch is treated, for screens and printouts.
+  String get lunchNote => countLunch
+      ? 'Lunch (12:00-1:00 PM) is counted in the hours.'
+      : 'Hours leave out lunch (12:00-1:00 PM).';
 
   static double _haversine(double lat1, double lng1, double lat2, double lng2) {
     const r = 6371000.0;

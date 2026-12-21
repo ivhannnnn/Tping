@@ -276,6 +276,9 @@ class Repo {
     });
   }
 
+  Future<void> setCountLunch(Program p, bool count) =>
+      _programs.doc(p.id).update({'countLunch': count});
+
   Future<void> setShift(Program p, {required int start, required int end}) =>
       _programs.doc(p.id).update({'startMinutes': start, 'endMinutes': end});
 
