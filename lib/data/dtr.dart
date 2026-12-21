@@ -164,7 +164,7 @@ List<pw.Widget> _dtrSection(
       style: const pw.TextStyle(fontSize: 11),
     ),
     pw.Text(
-      'Hours exclude a ${program.lunchMinutes}-minute lunch break on days of 5 hours or more.',
+      program.lunchNote,
       style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
     ),
     pw.SizedBox(height: 40),
