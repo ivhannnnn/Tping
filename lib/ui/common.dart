@@ -113,6 +113,10 @@ class DayTile extends StatelessWidget {
           Row(
             children: [
               dayPill(r, p),
+              if (r.imported) ...[
+                const SizedBox(width: 6),
+                const TkPill('Imported', bg: TK.creamSoft, fg: TK.navy),
+              ],
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
